@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>已购收藏夹 · Collection Keeper</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --text: #1f2329;
+      --muted: #646a73;
+      --border: #e5e6eb;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --taobao: #f97316;
+      --jd: #e11d48;
+      --radius: 12px;
+      --sidebar-w: 240px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* 侧栏 */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .brand { font-size: 18px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+    .version-badge { font-size: 11px; font-weight: 500; color: var(--muted); background: var(--bg); padding: 2px 6px; border-radius: 6px; }
+    .side-section { margin-bottom: 20px; }
+    .side-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; font-weight: 600; }
+    .side-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .side-item {
+      padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .side-item:hover { background: var(--bg); }
+    .side-item.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
+    .side-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+
+    /* 主区域 */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .search-input {
+      flex: 1; min-width: 180px; padding: 8px 12px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 14px; outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+    .btn {
+      padding: 8px 14px; border: 1px solid var(--border); background: var(--surface);
+      border-radius: 8px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: var(--bg); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { opacity: 0.92; background: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-danger { color: var(--danger); border-color: #fecaca; }
+    .admin-only { display: none !important; }
+    body.is-admin .admin-only { display: inline-flex !important; }
+
+    .stats-bar { padding: 10px 20px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .grid {
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s;
+      display: flex; flex-direction: column;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.06); }
+    .card-img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: #f0f1f3; }
+    .card-body { padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .card-title { font-size: 14px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .price { color: var(--danger); font-weight: 700; }
+    .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: auto; }
+    .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--bg); color: var(--muted); }
+    .tag-taobao { background: #fff7ed; color: var(--taobao); }
+    .tag-jd { background: #fff1f2; color: var(--jd); }
+
+    /* 弹窗 */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: var(--radius); width: 100%; max-width: 520px;
+      max-height: 90vh; overflow-y: auto; padding: 20px;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .form-group { margin-bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .form-group input, .form-group select, .form-group textarea {
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-footer { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #1f2329; color: #fff; padding: 8px 16px; border-radius: 8px;
+      font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 200;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 768px) {
+      .sidebar { position: fixed; left: -100%; z-index: 50; transition: left 0.2s; }
+      .sidebar.open { left: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 侧栏 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span>已购收藏夹</span>
+      <span class="version-badge">V1.2</span>
+    </div>
+    <div class="side-section">
+      <div class="side-title">分类</div>
+      <ul class="side-list" id="catList"></ul>
+    </div>
+    <div class="side-section">
+      <div class="side-title">星级</div>
+      <ul class="side-list" id="ratingList"></ul>
+    </div>
+    <div class="side-footer">
+      <button class="btn" id="btnAuth">管理员登录</button>
+      <button class="btn btn-success admin-only" id="btnSync">🔄 同步到 GitHub</button>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <main class="main">
+    <header class="topbar">
+      <button class="btn" id="btnMenu" style="display:none;">☰</button>
+      <input type="search" class="search-input" id="searchInput" placeholder="搜索名称、品牌、订单备注或评语..." autocomplete="off" />
+      <button class="btn btn-primary admin-only" id="btnAdd">＋ 添加收藏</button>
+    </header>
+    <div class="stats-bar" id="statsBar">加载中...</div>
+    <section class="grid" id="grid"></section>
+  </main>
+
+  <!-- 物品编辑 / 详情弹窗 -->
+  <div class="modal-backdrop" id="itemModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="itemModalTitle">物品详情</h3>
+        <button class="btn" id="btnCloseItem">✕</button>
+      </div>
+      <form id="itemForm">
+        <input type="hidden" id="fId" />
+        <div class="form-group">
+          <label>商品名称 *</label>
+          <input type="text" id="fName" required maxlength="90" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>品牌</label>
+            <input type="text" id="fBrand" placeholder="如：亚瑟士(ASICS)" />
+          </div>
+          <div class="form-group">
+            <label>实付价格 (元)</label>
+            <input type="number" step="0.01" id="fPrice" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>分类</label>
+            <select id="fCategory"></select>
+          </div>
+          <div class="form-group">
+            <label>来源</label>
+            <select id="fSource">
+              <option value="淘宝">淘宝</option>
+              <option value="京东">京东</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>购买日期</label>
+            <input type="date" id="fPurchaseDate" />
+          </div>
+          <div class="form-group">
+            <label>状态</label>
+            <select id="fStatus">
+              <option value="全新">全新</option>
+              <option value="使用">使用</option>
+              <option value="已用">已用</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>星级 (0-5)</label>
+            <input type="number" min="0" max="5" id="fRating" value="0" />
+          </div>
+          <div class="form-group">
+            <label>图片链接 / 仓库路径</label>
+            <input type="text" id="fImgProduct" placeholder="index_img/xxx.jpg 或 https://..." />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>订单备注（店铺/规格/单号）</label>
+          <textarea id="fComment" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+          <label>个人评语</label>
+          <textarea id="fMyNote" rows="2"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger admin-only" id="btnDeleteItem" style="margin-right:auto;">删除</button>
+          <button type="button" class="btn" id="btnCancelItem">取消</button>
+          <button type="submit" class="btn btn-primary admin-only">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 管理员登录 / 数据源配置弹窗 (V1.2) -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>数据源与管理员登录</h3>
+        <button class="btn" id="btnCloseAuth">✕</button>
+      </div>
+      <form id="authForm">
+        <div class="form-group">
+          <label>GitHub 仓库（格式：用户名/仓库名）</label>
+          <input type="text" id="cfgRepo" placeholder="例如：laobaoshushu/collection-keeper-v2" required />
+        </div>
+        <div class="form-group">
+          <label>分支名</label>
+          <input type="text" id="cfgBranch" value="main" required />
+        </div>
+        <div class="form-group">
+          <label>GitHub PAT（仅存本机浏览器，需 Contents 读写权限）</label>
+          <input type="password" id="cfgToken" placeholder="github_pat_..." />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" id="btnLogout" style="margin-right:auto;">退出登录</button>
+          <button type="submit" class="btn btn-primary">保存并验证</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* ======================== 1. 配置与常量 ======================== */
+    const DEFAULT_CATS = ['数码电子', '服饰鞋包', '家居生活', '个护健康', '食品茶饮', '车品出行', '美妆个护', '图书文具', '收藏爱好', '其他'];
+    const ITEMS_PATH = 'data/items.json';
+
+    const state = {
+      items: [],
+      cats: [...DEFAULT_CATS],
+      filterCat: '',
+      filterRating: 0,
+      keyword: ''
+    };
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    const uid = () => 'it_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const toast = (msg, ms = 2200) => {
+      const el = $('toast'); el.textContent = msg; el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), ms);
+    };
+
+    /* ======================== 2. 本地持久化 (localStorage & IndexedDB) ======================== */
+    const getRepo = () => localStorage.getItem('ck_repo') || 'laobaoshushu/collection-keeper-v2';
+    const getBranch = () => localStorage.getItem('ck_branch') || 'main';
+    const getToken = () => localStorage.getItem('ck_token') || '';
+    const isAdmin = () => !!getToken();
+    const getDelMap = () => JSON.parse(localStorage.getItem('ck_deleted_times') || '{}');
+    const saveDelMap = m => localStorage.setItem('ck_deleted_times', JSON.stringify(m));
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('collection_db', 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' });
+        };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = e => reject(e.target.error);
+      });
+    }
+    async function dbAll() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction('items', 'readonly').objectStore('items').getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function dbPut(item) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('items', 'readwrite');
+        tx.objectStore('items').put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    async function dbDel(id) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('items', 'readwrite');
+        tx.objectStore('items').delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    /* ======================== 3. GitHub 远程同步层 ======================== */
+    const encB64 = str => btoa(unescape(encodeURIComponent(str)));
+    const decB64 = b64 => decodeURIComponent(escape(atob(b64.replace(/\s/g, ''))));
+
+    async function pullItems() {
+      const repo = getRepo(), branch = getBranch();
+      try {
+        const url = `https://raw.githubusercontent.com/${repo}/${branch}/${ITEMS_PATH}?t=${Date.now()}`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const cloud = await res.json();
+        const delMap = getDelMap();
+        const localMap = new Map(state.items.map(i => [i.id, i]));
+
+        for (const [id, entry] of Object.entries(cloud.entries || {})) {
+          if (entry.deleted) {
+            delMap[id] = Math.max(delMap[id] || 0, entry.updatedAt || 0);
+            if (localMap.has(id)) { await dbDel(id); localMap.delete(id); }
+            continue;
+          }
+          const loc = localMap.get(id);
+          if (!loc || (entry.updatedAt || 0) > (loc.updatedAt || 0)) {
+            await dbPut(entry);
+            localMap.set(id, entry);
+          }
+        }
+        saveDelMap(delMap);
+        state.items = Array.from(localMap.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        if (Array.isArray(cloud.cats) && cloud.cats.length) state.cats = cloud.cats;
+        renderAll();
+      } catch (e) { console.warn('拉取云端数据失败（可能仓库尚未创建数据文件）', e); }
+    }
+
+    async function syncItems() {
+      if (!isAdmin()) return toast('请先登录管理员');
+      const repo = getRepo(), branch = getBranch(), token = getToken();
+      const btn = $('btnSync'); btn.disabled = true; btn.textContent = '⏳ 同步中...';
+      try {
+        const apiUrl = `https://api.github.com/repos/${repo}/contents/${ITEMS_PATH}`;
+        const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
+        let sha = null, cloudEntries = {};
+
+        const getRes = await fetch(`${apiUrl}?ref=${branch}`, { headers });
+        if (getRes.ok) {
+          const fileData = await getRes.json();
+          sha = fileData.sha;
+          const parsed = JSON.parse(decB64(fileData.content));
+          cloudEntries = parsed.entries || {};
+        }
+
+        const merged = { ...cloudEntries };
+        const delMap = getDelMap();
+        for (const item of state.items) {
+          const cur = merged[item.id];
+          if (!cur || (item.updatedAt || 0) >= (cur.updatedAt || 0)) merged[item.id] = item;
+        }
+        for (const [delId, delTime] of Object.entries(delMap)) {
+          const cur = merged[delId];
+          if (!cur || delTime >= (cur.updatedAt || 0)) {
+            merged[delId] = { id: delId, deleted: true, updatedAt: delTime };
+          }
+        }
+
+        const payload = {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          cats: state.cats,
+          catsUpdatedAt: Date.now(),
+          entries: merged
+        };
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: `sync: 更新收藏夹数据 (${new Date().toLocaleString()})`,
+            content: encB64(JSON.stringify(payload, null, 2)),
+            branch,
+            ...(sha ? { sha } : {})
+          })
+        });
+        if (!putRes.ok) throw new Error(`HTTP ${putRes.status}`);
+        toast('✅ 同步完成！');
+      } catch (e) {
+        toast('同步失败: ' + e.message, 3500);
+      } finally {
+        btn.disabled = false; btn.textContent = '🔄 同步到 GitHub';
+      }
+    }
+
+    /* ======================== 4. 视图渲染 ======================== */
+    function applyAuthUI() {
+      document.body.classList.toggle('is-admin', isAdmin());
+      $('btnAuth').textContent = isAdmin() ? '⚙️ 数据源 / 已登录' : '管理员登录';
+    }
+
+    function filteredItems() {
+      const kw = state.keyword.trim().toLowerCase();
+      return state.items.filter(it => {
+        if (state.filterCat && it.category !== state.filterCat) return false;
+        if (state.filterRating && Number(it.rating) !== state.filterRating) return false;
+        if (kw) {
+          const hay = `${it.name} ${it.brand || ''} ${it.comment || ''} ${it.myNote || ''}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAll() {
+      $('catList').innerHTML = [`<li class="side-item ${!state.filterCat ? 'active' : ''}" data-cat="">全部<span>${state.items.length}</span></li>`]
+        .concat(state.cats.map(c => {
+          const n = state.items.filter(i => i.category === c).length;
+          return `<li class="side-item ${state.filterCat === c ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}<span>${n}</span></li>`;
+        })).join('');
+
+      $('ratingList').innerHTML = [0, 5, 4, 3, 2, 1].map(r => {
+        const label = r === 0 ? '全部星级' : '★'.repeat(r);
+        const n = r === 0 ? state.items.length : state.items.filter(i => Number(i.rating) === r).length;
+        return `<li class="side-item ${state.filterRating === r ? 'active' : ''}" data-rating="${r}">${label}<span>${n}</span></li>`;
+      }).join('');
+
+      const list = filteredItems();
+      $('statsBar').textContent = `共 ${list.length} 件物品` + (state.filterCat ? ` · 分类：${state.filterCat}` : '') + (state.filterRating ? ` · ${state.filterRating} 星` : '');
+      $('grid').innerHTML = list.map(it => {
+        const srcCls = it.source === '淘宝' ? 'tag-taobao' : it.source === '京东' ? 'tag-jd' : '';
+        const img = it.imgCover || it.imgProduct || '';
+        return `
+          <article class="card" data-id="${esc(it.id)}">
+            ${img ? `<img class="card-img" src="${esc(img)}" loading="lazy" decoding="async" alt="" />` : `<div class="card-img"></div>`}
+            <div class="card-body">
+              <div class="card-title">${esc(it.name)}</div>
+              <div class="card-meta">
+                <span class="price">${it.price != null && it.price !== '' ? '¥' + it.price : '未填价'}</span>
+                <span>${it.rating > 0 ? '★'.repeat(it.rating) : ''}</span>
+              </div>
+              <div class="tags">
+                <span class="tag ${srcCls}">${esc(it.source || '其他')}</span>
+                <span class="tag">${esc(it.category || '其他')}</span>
+                <span class="tag">${esc(it.status || '使用')}</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    /* ======================== 5. 交互与事件 ======================== */
+    function openItemModal(item = null) {
+      $('fCategory').innerHTML = state.cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      $('itemModalTitle').textContent = item ? (isAdmin() ? '物品修改' : '物品详情') : '添加收藏';
+      $('fId').value = item?.id || '';
+      $('fName').value = item?.name || '';
+      $('fBrand').value = item?.brand || '';
+      $('fPrice').value = item?.price ?? '';
+      $('fCategory').value = item?.category || state.cats[0];
+      $('fSource').value = item?.source || '淘宝';
+      $('fPurchaseDate').value = item?.purchaseDate || '';
+      $('fStatus').value = item?.status || '使用';
+      $('fRating').value = item?.rating ?? 0;
+      $('fImgProduct').value = item?.imgProduct || '';
+      $('fComment').value = item?.comment || '';
+      $('fMyNote').value = item?.myNote || '';
+      $('btnDeleteItem').style.visibility = item ? 'visible' : 'hidden';
+      $('itemModal').classList.add('open');
+    }
+
+    $('catList').addEventListener('click', e => {
+      const li = e.target.closest('[data-cat]'); if (!li) return;
+      state.filterCat = li.dataset.cat; renderAll();
+    });
+    $('ratingList').addEventListener('click', e => {
+      const li = e.target.closest('[data-rating]'); if (!li) return;
+      state.filterRating = Number(li.dataset.rating); renderAll();
+    });
+    $('searchInput').addEventListener('input', e => { state.keyword = e.target.value; renderAll(); });
+    $('grid').addEventListener('click', e => {
+      const card = e.target.closest('.card'); if (!card) return;
+      const item = state.items.find(i => i.id === card.dataset.id);
+      if (item) openItemModal(item);
+    });
+    $('btnAdd').addEventListener('click', () => openItemModal(null));
+    $('btnCloseItem').addEventListener('click', () => $('itemModal').classList.remove('open'));
+    $('btnCancelItem').addEventListener('click', () => $('itemModal').classList.remove('open'));
+
+    $('itemForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!isAdmin()) return;
+      const id = $('fId').value || uid();
+      const item = {
+        id,
+        name: $('fName').value.trim(),
+        brand: $('fBrand').value.trim(),
+        price: $('fPrice').value !== '' ? Number($('fPrice').value) : null,
+        category: $('fCategory').value,
+        source: $('fSource').value,
+        purchaseDate: $('fPurchaseDate').value,
+        status: $('fStatus').value,
+        rating: Number($('fRating').value) || 0,
+        imgProduct: $('fImgProduct').value.trim(),
+        comment: $('fComment').value.trim(),
+        myNote: $('fMyNote').value.trim(),
+        updatedAt: Date.now()
+      };
+      await dbPut(item);
+      const idx = state.items.findIndex(i => i.id === id);
+      if (idx >= 0) state.items[idx] = item; else state.items.unshift(item);
+      $('itemModal').classList.remove('open');
+      renderAll();
+      toast('已保存到本地，记得点同步到 GitHub');
+    });
+
+    $('btnDeleteItem').addEventListener('click', async () => {
+      const id = $('fId').value; if (!id || !confirm('确定删除该物品？')) return;
+      await dbDel(id);
+      const delMap = getDelMap(); delMap[id] = Date.now(); saveDelMap(delMap);
+      state.items = state.items.filter(i => i.id !== id);
+      $('itemModal').classList.remove('open');
+      renderAll();
+      toast('已删除（同步后从云端移除）');
+    });
+
+    $('btnAuth').addEventListener('click', () => {
+      $('cfgRepo').value = getRepo();
+      $('cfgBranch').value = getBranch();
+      $('cfgToken').value = getToken();
+      $('authModal').classList.add('open');
+    });
+    $('btnCloseAuth').addEventListener('click', () => $('authModal').classList.remove('open'));
+    $('authForm').addEventListener('submit', e => {
+      e.preventDefault();
+      localStorage.setItem('ck_repo', $('cfgRepo').value.trim());
+      localStorage.setItem('ck_branch', $('cfgBranch').value.trim() || 'main');
+      localStorage.setItem('ck_token', $('cfgToken').value.trim());
+      applyAuthUI();
+      $('authModal').classList.remove('open');
+      toast('配置已保存，正在拉取数据...');
+      pullItems();
+    });
+    $('btnLogout').addEventListener('click', () => {
+      localStorage.removeItem('ck_token');
+      applyAuthUI();
+      $('authModal').classList.remove('open');
+      toast('已退出管理员');
+    });
+    $('btnSync').addEventListener('click', syncItems);
+
+    /* ======================== 6. 初始化 ======================== */
+    (async function init() {
+      applyAuthUI();
+      const localItems = await dbAll();
+      const delMap = getDelMap();
+      state.items = localItems.filter(i => !delMap[i.id]).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      renderAll();
+      setTimeout(pullItems, 600);
+    })();
+  </script>
+</body>
+</html>
