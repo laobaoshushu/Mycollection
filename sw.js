@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ck-v1.2';
+const CACHE_NAME = 'ck-v1.2.1';
 const SHELL = ['./', './index.html', './orders.html', './orders-app.js', './orders-parse.js', './manifest.json'];
 
 self.addEventListener('install', e => {

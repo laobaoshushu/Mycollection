@@ -1,7 +1,7 @@
 // 订单跟踪页主逻辑
 (function () {
   const ORDERS_PATH = 'data/orders.json';
-  const getRepo = () => localStorage.getItem('ck_repo') || 'laobaoshushu/collection-keeper-v2';
+  const getRepo = () => localStorage.getItem('ck_repo') || 'laobaoshushu/Mycollection';
   const getBranch = () => localStorage.getItem('ck_branch') || 'main';
   const getToken = () => localStorage.getItem('ck_token') || '';
   const encB64 = s => btoa(unescape(encodeURIComponent(s)));
