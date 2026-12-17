@@ -1,0 +1,10 @@
+{
+  "name": "已购收藏夹 · Collection Keeper",
+  "short_name": "收藏夹",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6f8",
+  "theme_color": "#2563eb",
+  "icons": []
+}

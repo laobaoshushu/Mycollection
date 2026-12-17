@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
   <title>已购收藏夹 · Collection Keeper</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <style>
     :root {
       --bg: #f5f6f8;
@@ -17,7 +20,7 @@
       --taobao: #f97316;
       --jd: #e11d48;
       --radius: 12px;
-      --sidebar-w: 240px;
+      --sidebar-w: 248px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -42,27 +45,37 @@
       height: 100vh;
       overflow-y: auto;
       flex-shrink: 0;
+      z-index: 40;
     }
-    .brand { font-size: 18px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-size: 18px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
     .version-badge { font-size: 11px; font-weight: 500; color: var(--muted); background: var(--bg); padding: 2px 6px; border-radius: 6px; }
-    .side-section { margin-bottom: 20px; }
-    .side-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; font-weight: 600; }
-    .side-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .side-section { margin-bottom: 18px; }
+    .side-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .side-list { list-style: none; display: flex; flex-direction: column; gap: 3px; }
     .side-item {
-      padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 14px;
+      padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 13px;
       display: flex; justify-content: space-between; align-items: center;
     }
     .side-item:hover { background: var(--bg); }
     .side-item.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
-    .side-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .brand-cloud { display: flex; flex-wrap: wrap; gap: 5px; }
+    .brand-chip {
+      font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--bg);
+      color: var(--text); cursor: pointer; border: 1px solid transparent;
+    }
+    .brand-chip:hover { border-color: var(--border); }
+    .brand-chip.active { background: #eff6ff; color: var(--primary); border-color: #bfdbfe; font-weight: 600; }
+    .side-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; }
+    .side-links { display: flex; gap: 6px; }
+    .side-links .btn { flex: 1; justify-content: center; }
 
     /* 主区域 */
     .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .topbar {
-      position: sticky; top: 0; z-index: 10;
-      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 12px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
     .search-input {
       flex: 1; min-width: 180px; padding: 8px 12px; border: 1px solid var(--border);
@@ -70,22 +83,30 @@
     }
     .search-input:focus { border-color: var(--primary); }
     .btn {
-      padding: 8px 14px; border: 1px solid var(--border); background: var(--surface);
-      border-radius: 8px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border: 1px solid var(--border); background: var(--surface);
+      border-radius: 8px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      text-decoration: none; color: var(--text);
     }
     .btn:hover { background: var(--bg); }
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-primary:hover { opacity: 0.92; background: var(--primary); }
     .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
     .btn-danger { color: var(--danger); border-color: #fecaca; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
     .admin-only { display: none !important; }
     body.is-admin .admin-only { display: inline-flex !important; }
+    body.is-admin .admin-only-block { display: flex !important; }
+    .admin-only-block { display: none !important; }
 
     .stats-bar { padding: 10px 20px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px; background: #eff6ff; color: var(--primary);
+      padding: 2px 8px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    }
     .grid {
-      padding: 0 20px 40px;
+      padding: 0 20px 56px;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
       gap: 16px;
     }
     .card {
@@ -94,15 +115,36 @@
       display: flex; flex-direction: column;
     }
     .card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.06); }
-    .card-img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: #f0f1f3; }
+    .card-img-wrap { position: relative; width: 100%; aspect-ratio: 4/3; background: #f0f1f3; overflow: hidden; }
+    .card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .hist-badge {
+      position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,0.68); color: #fff;
+      font-size: 11px; padding: 2px 7px; border-radius: 999px; cursor: pointer;
+    }
     .card-body { padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
     .card-title { font-size: 14px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card-brand { font-size: 12px; color: var(--muted); }
     .card-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
     .price { color: var(--danger); font-weight: 700; }
     .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: auto; }
-    .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--bg); color: var(--muted); }
+    .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--bg); color: var(--muted); cursor: pointer; }
     .tag-taobao { background: #fff7ed; color: var(--taobao); }
     .tag-jd { background: #fff1f2; color: var(--jd); }
+    .hist-list {
+      border-top: 1px dashed var(--border); margin-top: 8px; padding-top: 8px;
+      display: none; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted);
+    }
+    .hist-list.open { display: flex; }
+    .hist-row { display: flex; justify-content: space-between; gap: 6px; }
+
+    /* 回顶按钮 */
+    .btn-top {
+      position: fixed; right: 20px; bottom: 24px; z-index: 30;
+      width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--surface); box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      cursor: pointer; display: none; align-items: center; justify-content: center; font-size: 16px;
+    }
+    .btn-top.show { display: flex; }
 
     /* 弹窗 */
     .modal-backdrop {
@@ -111,17 +153,45 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      background: var(--surface); border-radius: var(--radius); width: 100%; max-width: 520px;
-      max-height: 90vh; overflow-y: auto; padding: 20px;
+      background: var(--surface); border-radius: var(--radius); width: 100%; max-width: 560px;
+      max-height: 92vh; overflow-y: auto; padding: 20px;
     }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .form-group { margin-bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .form-group { margin-bottom: 11px; display: flex; flex-direction: column; gap: 4px; position: relative; }
     .form-group label { font-size: 13px; font-weight: 500; color: var(--muted); }
     .form-group input, .form-group select, .form-group textarea {
       padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit;
     }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .modal-footer { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+
+    /* 品牌建议浮层 */
+    .brand-suggest {
+      position: absolute; top: 100%; left: 0; right: 0; z-index: 120;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08); max-height: 200px; overflow-y: auto; display: none;
+    }
+    .brand-suggest.open { display: block; }
+    .brand-sug-item {
+      padding: 7px 10px; font-size: 13px; cursor: pointer; display: flex; justify-content: space-between;
+    }
+    .brand-sug-item:hover { background: var(--bg); }
+    .brand-sug-count { font-size: 11px; color: var(--muted); }
+
+    /* 双截图 OCR 识别区 */
+    .ocr-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; width: 100%; }
+    .drop-zone {
+      border: 1.5px dashed var(--border); border-radius: 10px; padding: 10px;
+      text-align: center; cursor: pointer; background: #fafbfc; transition: border-color 0.15s, background 0.15s;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 92px;
+    }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: #eff6ff; }
+    .drop-zone strong { font-size: 13px; color: var(--text); }
+    .drop-zone span { font-size: 11px; color: var(--muted); }
+    .drop-preview { max-width: 100%; max-height: 70px; border-radius: 6px; object-fit: contain; display: none; }
+    .ocr-status { font-size: 12px; color: var(--primary); margin-bottom: 10px; min-height: 16px; }
+    .ai-section-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
 
     /* Toast */
     .toast {
@@ -131,13 +201,20 @@
     }
     .toast.show { opacity: 1; }
 
+    .drawer-mask { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 35; }
+    .drawer-mask.show { display: block; }
+
     @media (max-width: 768px) {
-      .sidebar { position: fixed; left: -100%; z-index: 50; transition: left 0.2s; }
+      .sidebar { position: fixed; left: -100%; transition: left 0.2s; }
       .sidebar.open { left: 0; }
+      #btnMenu { display: inline-flex !important; }
+      .ocr-box { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
+
+  <div class="drawer-mask" id="drawerMask"></div>
 
   <!-- 侧栏 -->
   <aside class="sidebar" id="sidebar">
@@ -153,7 +230,20 @@
       <div class="side-title">星级</div>
       <ul class="side-list" id="ratingList"></ul>
     </div>
+    <div class="side-section">
+      <div class="side-title">
+        <span>品牌</span>
+        <button class="btn btn-sm" id="btnToggleBrands">展开</button>
+      </div>
+      <div class="brand-cloud" id="brandCloud"></div>
+    </div>
     <div class="side-footer">
+      <div class="side-links">
+        <a class="btn btn-sm" href="orders.html">📦 订单跟踪</a>
+        <button class="btn btn-sm" id="btnExportJson">导出JSON</button>
+      </div>
+      <button class="btn btn-sm admin-only" id="btnImportJson">📥 导入 JSON 备份</button>
+      <input type="file" id="fileImportJson" accept=".json,application/json" hidden />
       <button class="btn" id="btnAuth">管理员登录</button>
       <button class="btn btn-success admin-only" id="btnSync">🔄 同步到 GitHub</button>
     </div>
@@ -170,6 +260,8 @@
     <section class="grid" id="grid"></section>
   </main>
 
+  <button class="btn-top" id="btnTop" title="回到顶部">↑</button>
+
   <!-- 物品编辑 / 详情弹窗 -->
   <div class="modal-backdrop" id="itemModal">
     <div class="modal">
@@ -177,6 +269,25 @@
         <h3 id="itemModalTitle">物品详情</h3>
         <button class="btn" id="btnCloseItem">✕</button>
       </div>
+
+      <div id="ocrPanel" class="admin-only-block" style="flex-direction:column; width:100%;">
+        <div class="ocr-box">
+          <div class="drop-zone" id="zoneProduct" tabindex="0">
+            <input type="file" id="fileProduct" accept="image/*" hidden />
+            <img class="drop-preview" id="prevProduct" alt="商品页预览" />
+            <strong>📷 商品页截图</strong>
+            <span>识别名称/规格/分类，自动裁封面</span>
+          </div>
+          <div class="drop-zone" id="zoneOrder" tabindex="0">
+            <input type="file" id="fileOrder" accept="image/*" hidden />
+            <img class="drop-preview" id="prevOrder" alt="订单页预览" />
+            <strong>🧾 订单页截图</strong>
+            <span>识别实付/日期/单号/店铺（不入库）</span>
+          </div>
+        </div>
+        <div class="ocr-status" id="ocrStatus"></div>
+      </div>
+
       <form id="itemForm">
         <input type="hidden" id="fId" />
         <div class="form-group">
@@ -185,8 +296,9 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>品牌</label>
-            <input type="text" id="fBrand" placeholder="如：亚瑟士(ASICS)" />
+            <label>品牌（保存时自动归一）</label>
+            <input type="text" id="fBrand" placeholder="如：亚瑟士(ASICS)" autocomplete="off" />
+            <div class="brand-suggest" id="brandSuggest"></div>
           </div>
           <div class="form-group">
             <label>实付价格 (元)</label>
@@ -228,7 +340,7 @@
           </div>
           <div class="form-group">
             <label>图片链接 / 仓库路径</label>
-            <input type="text" id="fImgProduct" placeholder="index_img/xxx.jpg 或 https://..." />
+            <input type="text" id="fImgProduct" placeholder="自动裁剪生成或填 URL / index_img/..." />
           </div>
         </div>
         <div class="form-group">
@@ -248,11 +360,11 @@
     </div>
   </div>
 
-  <!-- 管理员登录 / 数据源配置弹窗 (V1.2) -->
+  <!-- 管理员登录 / 数据源与 AI 配置弹窗 -->
   <div class="modal-backdrop" id="authModal">
     <div class="modal">
       <div class="modal-header">
-        <h3>数据源与管理员登录</h3>
+        <h3>数据源、管理员登录与 AI 识别</h3>
         <button class="btn" id="btnCloseAuth">✕</button>
       </div>
       <form id="authForm">
@@ -268,9 +380,31 @@
           <label>GitHub PAT（仅存本机浏览器，需 Contents 读写权限）</label>
           <input type="password" id="cfgToken" placeholder="github_pat_..." />
         </div>
+
+        <hr class="divider" />
+        <div class="ai-section-title">
+          <span>🤖 多模态 AI 识别（可选，OpenAI 兼容接口）</span>
+          <button type="button" class="btn btn-sm" id="btnTestAi">测试连通</button>
+        </div>
+        <div class="form-group">
+          <label>接口地址 Base URL（留空则仅用内置离线 Tesseract OCR）</label>
+          <input type="text" id="cfgAiBase" placeholder="如：https://dashscope.aliyuncs.com/compatible-mode/v1" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>模型名 Model</label>
+            <input type="text" id="cfgAiModel" placeholder="如：qwen-vl-max" />
+          </div>
+          <div class="form-group">
+            <label>API Key（仅存本机）</label>
+            <input type="password" id="cfgAiKey" placeholder="sk-..." />
+          </div>
+        </div>
+        <div class="ocr-status" id="aiTestMsg"></div>
+
         <div class="modal-footer">
           <button type="button" class="btn btn-danger" id="btnLogout" style="margin-right:auto;">退出登录</button>
-          <button type="submit" class="btn btn-primary">保存并验证</button>
+          <button type="submit" class="btn btn-primary">保存配置</button>
         </div>
       </form>
     </div>
@@ -281,14 +415,34 @@
   <script>
     /* ======================== 1. 配置与常量 ======================== */
     const DEFAULT_CATS = ['数码电子', '服饰鞋包', '家居生活', '个护健康', '食品茶饮', '车品出行', '美妆个护', '图书文具', '收藏爱好', '其他'];
+    const MANUAL_MERGE = {}; // 可按 { id: 'group_key' } 手动归组
+    const CAT_KEYWORDS = {
+      '数码电子': ['手机', '耳机', '充电', '数据线', '键盘', '鼠标', '显示器', '硬盘', '平板', '电脑', '相机', '音箱', '手表', '小米', '苹果', 'apple', '华为', 'sony', 'anker', '蓝牙', '路由器'],
+      '服饰鞋包': ['鞋', '跑鞋', '衣', '裤', '外套', '羽绒', '袜', '包', '双肩', '帽', 't恤', '衬衫', '卫衣', '亚瑟士', 'asics', '优衣库', 'uniqlo', '耐克', 'nike', '阿迪'],
+      '家居生活': ['纸巾', '抽纸', '卷纸', '洗衣', '拖把', '被子', '枕头', '毛巾', '收纳', '杯', '锅', '刀', '灯', '电池', '插座', '香薰', '垃圾袋', '清洁'],
+      '个护健康': ['牙膏', '牙刷', '电动牙刷', '剃须', '保健', '维生素', '鱼油', '口罩', '湿巾', '体重秤', '洗发', '沐浴'],
+      '食品茶饮': ['茶', '咖啡', '牛奶', '酸奶', '零食', '坚果', '米', '面', '油', '水', '饮料', '巧克力', '饼干', '蜂蜜', '酒'],
+      '车品出行': ['车', '车载', '行车记录', '机油', '雨刷', '行李箱', '旅行', '防晒伞', '雨伞', '帐篷', '露营'],
+      '美妆个护': ['面霜', '水乳', '防晒', '精华', '洗面奶', '口红', '香水', '护手霜', '润唇'],
+      '图书文具': ['书', '本', '笔', '笔记本', '钢笔', '便利贴', '墨水', 'kindle', '电子书'],
+      '收藏爱好': ['明信片', '邮票', '手办', '乐高', '模型', '徽章', '相框', '金币', '金条', '银币', '纪念'],
+      '订阅服务': ['会员', 'vip', 'icloud', 'spotify', 'chatgpt', '年卡', '月卡', '季卡', '订阅']
+    };
     const ITEMS_PATH = 'data/items.json';
 
     const state = {
       items: [],
       cats: [...DEFAULT_CATS],
       filterCat: '',
+      filterBrand: '',
+      filterSource: '',
+      filterStatus: '',
       filterRating: 0,
-      keyword: ''
+      keyword: '',
+      brandsExpanded: false,
+      ocrDraft: { product: null, order: null },
+      commentTouched: false,
+      catTouched: false
     };
 
     const $ = id => document.getElementById(id);
@@ -299,12 +453,14 @@
       setTimeout(() => el.classList.remove('show'), ms);
     };
 
-    /* ======================== 2. 本地持久化 (localStorage & IndexedDB) ======================== */
+    /* ======================== 2. 本地持久化 ======================== */
     const getRepo = () => localStorage.getItem('ck_repo') || 'laobaoshushu/collection-keeper-v2';
     const getBranch = () => localStorage.getItem('ck_branch') || 'main';
     const getToken = () => localStorage.getItem('ck_token') || '';
     const isAdmin = () => !!getToken();
-    const getDelMap = () => JSON.parse(localStorage.getItem('ck_deleted_times') || '{}');
+    const getAiCfg = () => { try { return JSON.parse(localStorage.getItem('ck_ai_ocr') || '{}'); } catch { return {}; } };
+    const saveAiCfg = cfg => localStorage.setItem('ck_ai_ocr', JSON.stringify(cfg));
+    const getDelMap = () => { try { return JSON.parse(localStorage.getItem('ck_deleted_times') || '{}'); } catch { return {}; } };
     const saveDelMap = m => localStorage.setItem('ck_deleted_times', JSON.stringify(m));
 
     function openDB() {
@@ -345,20 +501,266 @@
       });
     }
 
-    /* ======================== 3. GitHub 远程同步层 ======================== */
+    /* ======================== 3. 品牌归一与同款折叠算法 ======================== */
+    const normBrand = b => String(b || '').toLowerCase().replace(/[\s()（）·_\-]/g, '');
+    function brandParts(b) {
+      const s = String(b || '').trim();
+      const m = s.match(/^([^\x00-\xff]+?)\s*[(\uff08]\s*([^)\uff09]+?)\s*[)\uff09]$/);
+      if (m) return { zh: m[1].trim(), en: m[2].trim(), full: s };
+      if (/^[\x00-\xff\s]+$/.test(s)) return { zh: '', en: s, full: s };
+      return { zh: s, en: '', full: s };
+    }
+    function brandIndex() {
+      const map = new Map();
+      for (const it of state.items) {
+        const b = (it.brand || '').trim(); if (!b) continue;
+        map.set(b, (map.get(b) || 0) + 1);
+      }
+      return Array.from(map.entries()).map(([name, count]) => ({ name, count, ...brandParts(name), norm: normBrand(name) }))
+        .sort((a, b) => b.count - a.count);
+    }
+    function canonicalBrand(input) {
+      const raw = String(input || '').trim(); if (!raw) return '';
+      const idx = brandIndex();
+      const n = normBrand(raw);
+      const exact = idx.find(x => x.norm === n);
+      if (exact) return exact.name;
+      const parts = brandParts(raw);
+      if (parts.zh && !parts.en) {
+        const cands = idx.filter(x => x.zh === parts.zh);
+        if (cands.length === 1) return cands[0].name;
+      }
+      return raw;
+    }
+    function brandMatches(query) {
+      const idx = brandIndex();
+      const q = normBrand(query);
+      if (!q) return idx.slice(0, 8);
+      return idx.filter(x => x.norm.includes(q) || x.name.toLowerCase().includes(query.toLowerCase())).slice(0, 8);
+    }
+
+    const skuOf = name => { const m = String(name || '').match(/\b\d{6,8}\b/); return m ? m[0] : ''; };
+    const specsOf = name => new Set((String(name || '').toLowerCase().match(/\d+(?:\.\d+)?\s*(?:g|kg|ml|l|cm|mm|只|卷|袋|包|片|张|支|瓶|盒)/g) || []).map(s => s.replace(/\s+/g, '')));
+    const numPrint = name => (String(name || '').match(/\d+/g) || []).filter(n => !/^(19|20)\d{2}$/.test(n)).sort().join(',');
+    const mainName = name => String(name || '').toLowerCase().replace(/\d+(?:\.\d+)?\s*(?:g|kg|ml|l|cm|mm|只|卷|袋|包|片|张|支|瓶|盒)/g, '').replace(/[\d\s\W_]+/g, '');
+    function bigramSet(s) {
+      const set = new Set();
+      for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2));
+      return set;
+    }
+    function coverRatio(a, b) {
+      if (!a.size || !b.size) return 0;
+      let hit = 0; for (const g of a) if (b.has(g)) hit++;
+      return Math.max(hit / a.size, hit / b.size);
+    }
+    function sameProduct(a, b) {
+      if (normBrand(a.brand) !== normBrand(b.brand) || !normBrand(a.brand)) return false;
+      const ma = bigramSet(mainName(a.name)), mb = bigramSet(mainName(b.name));
+      const sim = coverRatio(ma, mb);
+      const sa = specsOf(a.name), sb = specsOf(b.name);
+      if (sa.size >= 2 && sb.size >= 2) {
+        const sub = [...sa].every(x => sb.has(x)) || [...sb].every(x => sa.has(x));
+        if (sub && sim >= 0.6) return true;
+      }
+      const na = numPrint(a.name), nb = numPrint(b.name);
+      if (na && na === nb && sim >= 0.75) return true;
+      return false;
+    }
+    const byDateDesc = (a, b) => (b.purchaseDate || '').localeCompare(a.purchaseDate || '') || (b.updatedAt || 0) - (a.updatedAt || 0);
+    function groupKey(it) {
+      if (MANUAL_MERGE[it.id]) return 'manual:' + MANUAL_MERGE[it.id];
+      const nb = normBrand(it.brand), sku = skuOf(it.name);
+      if (nb && sku) return `sku:${nb}:${sku}`;
+      return `name:${nb}:${mainName(it.name)}`;
+    }
+    function buildGroups(list) {
+      const buckets = new Map();
+      for (const it of list) {
+        const k = groupKey(it);
+        if (!buckets.has(k)) buckets.set(k, []);
+        buckets.get(k).push(it);
+      }
+      const groups = Array.from(buckets.values());
+      const merged = [];
+      for (const g of groups) {
+        const target = merged.find(mg => sameProduct(mg[0], g[0]));
+        if (target) target.push(...g); else merged.push([...g]);
+      }
+      return merged.map(g => g.sort(byDateDesc));
+    }
+
+    /* ======================== 4. 双截图 OCR / AI 识别层 ======================== */
+    function loadImage(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+    }
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file);
+      });
+    }
+    async function compressImage(dataUrl, maxEdge = 1280, quality = 0.82) {
+      const img = await loadImage(dataUrl);
+      let { width: w, height: h } = img;
+      if (Math.max(w, h) > maxEdge) { const s = maxEdge / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      return c.toDataURL('image/jpeg', quality);
+    }
+    async function cropProductShot(dataUrl) {
+      const img = await loadImage(dataUrl);
+      const { naturalWidth: w, naturalHeight: h } = img;
+      if (h / w < 1.55) return compressImage(dataUrl, 960, 0.82);
+      const top = Math.round(h * 0.11), cropH = Math.round(h * 0.265);
+      let cropW = Math.round(cropH * (4 / 3)); if (cropW > w) cropW = w;
+      const sx = Math.round((w - cropW) / 2);
+      const c = document.createElement('canvas');
+      c.width = Math.min(960, cropW); c.height = Math.round(c.width * (3 / 4));
+      c.getContext('2d').drawImage(img, sx, top, cropW, cropH, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.84);
+    }
+    function fixAiDate(rawDate) {
+      const m = String(rawDate || '').match(/(\d{1,2})[-/.月](\d{1,2})/);
+      if (!m) return '';
+      const now = new Date(); let y = now.getFullYear();
+      const mo = Number(m[1]), da = Number(m[2]);
+      if (new Date(y, mo - 1, da) > now) y -= 1;
+      return `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+    }
+    function guessCategory(text) {
+      const low = (text || '').toLowerCase();
+      let best = '其他', bestScore = 0;
+      for (const [cat, kws] of Object.entries(CAT_KEYWORDS)) {
+        let score = 0; for (const kw of kws) if (low.includes(kw)) score += kw.length;
+        if (score > bestScore) { bestScore = score; best = cat; }
+      }
+      return state.cats.includes(best) ? best : '其他';
+    }
+    function pickAmount(text) {
+      const t = text.replace(/[Y￥]/g, '¥');
+      for (const re of [/实付(?:价|款|金额)?[：:\s]*¥?\s*(\d+(?:\.\d{1,2})?)/, /先用后付.*?(\d+(?:\.\d{1,2})?)/, /(?:合计|总计|付款金额)[：:\s]*¥?\s*(\d+(?:\.\d{1,2})?)/, /¥\s*(\d+(?:\.\d{1,2})?)(?!\s*起)/]) {
+        const m = t.match(re); if (m && Number(m[1]) > 0) return Number(m[1]);
+      }
+      return null;
+    }
+    function dateFromText(text) {
+      const full = text.match(/(20\d{2})[-/.年]\s*(\d{1,2})[-/.月]\s*(\d{1,2})/);
+      if (full) return `${full[1]}-${String(full[2]).padStart(2, '0')}-${String(full[3]).padStart(2, '0')}`;
+      const md = text.match(/(\d{1,2})月\s*(\d{1,2})日/);
+      return md ? fixAiDate(`${md[1]}-${md[2]}`) : '';
+    }
+    function inferSource(text) {
+      if (/京东|JD|白条|京豆|自营/.test(text)) return '京东';
+      if (/淘宝|天猫|88VIP|淘金币|菜鸟|支付宝/.test(text)) return '淘宝';
+      return '';
+    }
+    function parseOrderText(raw) {
+      const text = raw.replace(/\r/g, '');
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const noMatch = text.match(/订单(?:号|编号)[：:\s]*([A-Za-z0-9]{12,24})/) || text.match(/\b(\d{18,20})\b/);
+      let shop = '';
+      for (const l of lines) if (/(旗舰店|专卖店|自营|工作室|生活馆|百货|官方店)$/.test(l) && l.length <= 24) { shop = l; break; }
+      const specMatch = text.match(/(?:规格|颜色|尺码|型号)[：:\s]*([^\n]{2,40})/);
+      return { price: pickAmount(text), purchaseDate: dateFromText(text), source: inferSource(text), orderNo: noMatch ? noMatch[1] : '', shop, spec: specMatch ? specMatch[1].trim() : '', title: '' };
+    }
+    function parseProductText(raw) {
+      const lines = raw.split('\n').map(l => l.trim()).filter(l => l.length >= 2);
+      let startIdx = 0;
+      for (let i = 0; i < lines.length; i++) if (/(已售|优惠后|券满|月销|到手价)/.test(lines[i])) { startIdx = i + 1; break; }
+      const noiseRe = /^(¥|\d+[.,]?\d*|客服|收藏|购物车|立即购买|领券|满\d+|已售|店铺|评价)/;
+      const cand = lines.slice(startIdx).filter(l => !noiseRe.test(l) && l.length >= 4);
+      const title = cand.slice(0, 2).join(' ').slice(0, 90);
+      const specMatch = raw.match(/(?:规格|颜色|尺码|型号)[：:\s]*([^\n]{2,40})/);
+      return { title, spec: specMatch ? specMatch[1].trim() : '', source: inferSource(raw), category: guessCategory(title + ' ' + raw) };
+    }
+    async function callAiChat(messages) {
+      const { base, model, key } = getAiCfg();
+      if (!base || !model || !key) throw new Error('未配置 AI 接口');
+      const url = base.replace(/\/+$/, '') + '/chat/completions';
+      const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 30000);
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages, temperature: 0.1 }), signal: ctrl.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        return data.choices?.[0]?.message?.content || '';
+      } finally { clearTimeout(timer); }
+    }
+    async function aiOcr(dataUrl, kind) {
+      const prompt = kind === 'order'
+        ? '请从电商订单页截图中提取信息，只返回合法JSON：{"title":"商品名","price":数字或null,"purchaseDate":"YYYY-MM-DD或空","orderNo":"订单号或空","shop":"店铺名或空","spec":"规格或空","source":"淘宝/京东/其他"}'
+        : '请从电商商品页截图中提取信息，只返回合法JSON：{"title":"完整商品名","brand":"品牌或空","spec":"规格或空","category":"从数码电子/服饰鞋包/家居生活/个护健康/食品茶饮/车品出行/美妆个护/图书文具/收藏爱好/订阅服务/其他中选一个","source":"淘宝/京东/其他"}';
+      const reply = await callAiChat([{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }]);
+      const obj = JSON.parse(reply.replace(/```json|```/g, '').trim());
+      if (obj.purchaseDate) obj.purchaseDate = fixAiDate(obj.purchaseDate);
+      return obj;
+    }
+    let ocrWorkerPromise = null;
+    async function recognizeImage(dataUrl, kind) {
+      const cfg = getAiCfg();
+      const compressed = await compressImage(dataUrl, 1280, 0.82);
+      if (cfg.base && cfg.model && cfg.key) {
+        try { $('ocrStatus').textContent = `🤖 AI 正在识别${kind === 'order' ? '订单页' : '商品页'}...`; return await aiOcr(compressed, kind); }
+        catch (e) { $('ocrStatus').textContent = `AI 失败(${e.message})，回退离线 OCR...`; }
+      } else { $('ocrStatus').textContent = `🔍 离线 OCR 正在识别${kind === 'order' ? '订单页' : '商品页'}...`; }
+      if (!window.Tesseract) throw new Error('Tesseract.js 未加载');
+      if (!ocrWorkerPromise) ocrWorkerPromise = window.Tesseract.createWorker('chi_sim+eng');
+      const { data: { text } } = await (await ocrWorkerPromise).recognize(compressed);
+      return kind === 'order' ? parseOrderText(text) : parseProductText(text);
+    }
+    function buildComment(info) {
+      const prefix = info.source === '京东' ? '[JD] ' : info.source === '淘宝' ? '[T] ' : '';
+      const parts = [];
+      if (info.shop) parts.push(`店铺：${info.shop}`);
+      if (info.spec) parts.push(`规格：${info.spec}`);
+      if (info.orderNo) parts.push(`订单号 ${info.orderNo}`);
+      return prefix + parts.join('；');
+    }
+    function mergeAndFill() {
+      const p = state.ocrDraft.product || {}, o = state.ocrDraft.order || {};
+      const merged = {
+        title: (p.title || '').length >= (o.title || '').length ? (p.title || '') : (o.title || ''),
+        brand: p.brand || o.brand || '',
+        price: o.price != null ? o.price : (p.price != null ? p.price : null),
+        purchaseDate: o.purchaseDate || p.purchaseDate || '',
+        source: o.source || p.source || '',
+        category: p.category || (p.title ? guessCategory(p.title) : ''),
+        shop: o.shop || p.shop || '', spec: p.spec || o.spec || '', orderNo: o.orderNo || p.orderNo || ''
+      };
+      if (!$('fName').value.trim() && merged.title) $('fName').value = merged.title;
+      if (!$('fBrand').value.trim() && merged.brand) $('fBrand').value = merged.brand;
+      if ($('fPrice').value === '' && merged.price != null) $('fPrice').value = merged.price;
+      if (!$('fPurchaseDate').value && merged.purchaseDate) $('fPurchaseDate').value = merged.purchaseDate;
+      if (merged.source) $('fSource').value = merged.source;
+      if (!state.catTouched && merged.category && state.cats.includes(merged.category)) $('fCategory').value = merged.category;
+      const autoComment = buildComment(merged);
+      if (!state.commentTouched && autoComment) $('fComment').value = autoComment;
+    }
+    async function handleShotUpload(file, kind) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const dataUrl = await fileToDataUrl(file);
+      const prevEl = kind === 'product' ? $('prevProduct') : $('prevOrder');
+      prevEl.src = dataUrl; prevEl.style.display = 'block';
+      if (kind === 'product') $('fImgProduct').value = await cropProductShot(dataUrl);
+      try { state.ocrDraft[kind] = await recognizeImage(dataUrl, kind); mergeAndFill(); $('ocrStatus').textContent = `✅ ${kind === 'order' ? '订单页' : '商品页'}识别完成`; }
+      catch (e) { $('ocrStatus').textContent = `❌ 识别失败：${e.message}`; }
+    }
+
+    /* ======================== 5. GitHub 远程同步层 ======================== */
     const encB64 = str => btoa(unescape(encodeURIComponent(str)));
     const decB64 = b64 => decodeURIComponent(escape(atob(b64.replace(/\s/g, ''))));
 
     async function pullItems() {
       const repo = getRepo(), branch = getBranch();
       try {
-        const url = `https://raw.githubusercontent.com/${repo}/${branch}/${ITEMS_PATH}?t=${Date.now()}`;
-        const res = await fetch(url);
+        const res = await fetch(`https://raw.githubusercontent.com/${repo}/${branch}/${ITEMS_PATH}?t=${Date.now()}`);
         if (!res.ok) return;
         const cloud = await res.json();
         const delMap = getDelMap();
         const localMap = new Map(state.items.map(i => [i.id, i]));
-
         for (const [id, entry] of Object.entries(cloud.entries || {})) {
           if (entry.deleted) {
             delMap[id] = Math.max(delMap[id] || 0, entry.updatedAt || 0);
@@ -366,16 +768,13 @@
             continue;
           }
           const loc = localMap.get(id);
-          if (!loc || (entry.updatedAt || 0) > (loc.updatedAt || 0)) {
-            await dbPut(entry);
-            localMap.set(id, entry);
-          }
+          if (!loc || (entry.updatedAt || 0) > (loc.updatedAt || 0)) { await dbPut(entry); localMap.set(id, entry); }
         }
         saveDelMap(delMap);
         state.items = Array.from(localMap.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         if (Array.isArray(cloud.cats) && cloud.cats.length) state.cats = cloud.cats;
         renderAll();
-      } catch (e) { console.warn('拉取云端数据失败（可能仓库尚未创建数据文件）', e); }
+      } catch (e) { console.warn('拉取云端数据失败', e); }
     }
 
     async function syncItems() {
@@ -386,15 +785,11 @@
         const apiUrl = `https://api.github.com/repos/${repo}/contents/${ITEMS_PATH}`;
         const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
         let sha = null, cloudEntries = {};
-
         const getRes = await fetch(`${apiUrl}?ref=${branch}`, { headers });
         if (getRes.ok) {
-          const fileData = await getRes.json();
-          sha = fileData.sha;
-          const parsed = JSON.parse(decB64(fileData.content));
-          cloudEntries = parsed.entries || {};
+          const fd = await getRes.json(); sha = fd.sha;
+          cloudEntries = JSON.parse(decB64(fd.content)).entries || {};
         }
-
         const merged = { ...cloudEntries };
         const delMap = getDelMap();
         for (const item of state.items) {
@@ -403,48 +798,31 @@
         }
         for (const [delId, delTime] of Object.entries(delMap)) {
           const cur = merged[delId];
-          if (!cur || delTime >= (cur.updatedAt || 0)) {
-            merged[delId] = { id: delId, deleted: true, updatedAt: delTime };
-          }
+          if (!cur || delTime >= (cur.updatedAt || 0)) merged[delId] = { id: delId, deleted: true, updatedAt: delTime };
         }
-
-        const payload = {
-          version: 1,
-          updatedAt: new Date().toISOString(),
-          cats: state.cats,
-          catsUpdatedAt: Date.now(),
-          entries: merged
-        };
-
+        const payload = { version: 1, updatedAt: new Date().toISOString(), cats: state.cats, catsUpdatedAt: Date.now(), entries: merged };
         const putRes = await fetch(apiUrl, {
-          method: 'PUT',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: `sync: 更新收藏夹数据 (${new Date().toLocaleString()})`,
-            content: encB64(JSON.stringify(payload, null, 2)),
-            branch,
-            ...(sha ? { sha } : {})
-          })
+          method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: `sync: 更新收藏夹数据 (${new Date().toLocaleString()})`, content: encB64(JSON.stringify(payload, null, 2)), branch, ...(sha ? { sha } : {}) })
         });
         if (!putRes.ok) throw new Error(`HTTP ${putRes.status}`);
         toast('✅ 同步完成！');
-      } catch (e) {
-        toast('同步失败: ' + e.message, 3500);
-      } finally {
-        btn.disabled = false; btn.textContent = '🔄 同步到 GitHub';
-      }
+      } catch (e) { toast('同步失败: ' + e.message, 3500); }
+      finally { btn.disabled = false; btn.textContent = '🔄 同步到 GitHub'; }
     }
 
-    /* ======================== 4. 视图渲染 ======================== */
+    /* ======================== 6. 视图渲染 ======================== */
     function applyAuthUI() {
       document.body.classList.toggle('is-admin', isAdmin());
-      $('btnAuth').textContent = isAdmin() ? '⚙️ 数据源 / 已登录' : '管理员登录';
+      $('btnAuth').textContent = isAdmin() ? '⚙️ 数据源 / AI 设置' : '管理员登录';
     }
-
     function filteredItems() {
       const kw = state.keyword.trim().toLowerCase();
       return state.items.filter(it => {
         if (state.filterCat && it.category !== state.filterCat) return false;
+        if (state.filterBrand && it.brand !== state.filterBrand) return false;
+        if (state.filterSource && it.source !== state.filterSource) return false;
+        if (state.filterStatus && it.status !== state.filterStatus) return false;
         if (state.filterRating && Number(it.rating) !== state.filterRating) return false;
         if (kw) {
           const hay = `${it.name} ${it.brand || ''} ${it.comment || ''} ${it.myNote || ''}`.toLowerCase();
@@ -453,13 +831,9 @@
         return true;
       });
     }
-
     function renderAll() {
       $('catList').innerHTML = [`<li class="side-item ${!state.filterCat ? 'active' : ''}" data-cat="">全部<span>${state.items.length}</span></li>`]
-        .concat(state.cats.map(c => {
-          const n = state.items.filter(i => i.category === c).length;
-          return `<li class="side-item ${state.filterCat === c ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}<span>${n}</span></li>`;
-        })).join('');
+        .concat(state.cats.map(c => `<li class="side-item ${state.filterCat === c ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}<span>${state.items.filter(i => i.category === c).length}</span></li>`)).join('');
 
       $('ratingList').innerHTML = [0, 5, 4, 3, 2, 1].map(r => {
         const label = r === 0 ? '全部星级' : '★'.repeat(r);
@@ -467,93 +841,157 @@
         return `<li class="side-item ${state.filterRating === r ? 'active' : ''}" data-rating="${r}">${label}<span>${n}</span></li>`;
       }).join('');
 
+      const bIdx = brandIndex();
+      const shownBrands = state.brandsExpanded ? bIdx : bIdx.slice(0, 10);
+      $('brandCloud').innerHTML = shownBrands.map(b => `<span class="brand-chip ${state.filterBrand === b.name ? 'active' : ''}" data-brand="${esc(b.name)}">${esc(b.name)} (${b.count})</span>`).join('') || '<span style="font-size:12px;color:var(--muted)">暂无品牌</span>';
+      $('btnToggleBrands').textContent = state.brandsExpanded ? '收起' : '展开';
+      $('btnToggleBrands').style.display = bIdx.length > 10 ? 'inline-flex' : 'none';
+
       const list = filteredItems();
-      $('statsBar').textContent = `共 ${list.length} 件物品` + (state.filterCat ? ` · 分类：${state.filterCat}` : '') + (state.filterRating ? ` · ${state.filterRating} 星` : '');
-      $('grid').innerHTML = list.map(it => {
+      const groups = buildGroups(list);
+      const chips = [];
+      if (state.filterCat) chips.push(`<span class="chip" data-clear="cat">分类：${esc(state.filterCat)} ✕</span>`);
+      if (state.filterBrand) chips.push(`<span class="chip" data-clear="brand">品牌：${esc(state.filterBrand)} ✕</span>`);
+      if (state.filterSource) chips.push(`<span class="chip" data-clear="source">来源：${esc(state.filterSource)} ✕</span>`);
+      if (state.filterStatus) chips.push(`<span class="chip" data-clear="status">状态：${esc(state.filterStatus)} ✕</span>`);
+      if (state.filterRating) chips.push(`<span class="chip" data-clear="rating">${state.filterRating}星 ✕</span>`);
+      $('statsBar').innerHTML = `共 ${list.length} 件物品（${groups.length} 组） ` + chips.join(' ');
+
+      $('grid').innerHTML = groups.map(g => {
+        const it = g[0], extra = g.slice(1);
         const srcCls = it.source === '淘宝' ? 'tag-taobao' : it.source === '京东' ? 'tag-jd' : '';
         const img = it.imgCover || it.imgProduct || '';
+        const histHtml = extra.length ? `
+          <div class="hist-list">
+            ${extra.map(h => `<div class="hist-row" data-id="${esc(h.id)}"><span>${esc(h.purchaseDate || '未知日期')} · ${esc(h.source || '')}</span><span>${h.price != null ? '¥' + h.price : ''}</span></div>`).join('')}
+          </div>` : '';
         return `
           <article class="card" data-id="${esc(it.id)}">
-            ${img ? `<img class="card-img" src="${esc(img)}" loading="lazy" decoding="async" alt="" />` : `<div class="card-img"></div>`}
+            <div class="card-img-wrap">
+              ${img ? `<img class="card-img" src="${esc(img)}" loading="lazy" decoding="async" alt="" />` : ''}
+              ${extra.length ? `<span class="hist-badge" data-toggle-hist="1">同款 +${extra.length}</span>` : ''}
+            </div>
             <div class="card-body">
               <div class="card-title">${esc(it.name)}</div>
+              ${it.brand ? `<div class="card-brand">${esc(it.brand)}</div>` : ''}
               <div class="card-meta">
                 <span class="price">${it.price != null && it.price !== '' ? '¥' + it.price : '未填价'}</span>
                 <span>${it.rating > 0 ? '★'.repeat(it.rating) : ''}</span>
               </div>
               <div class="tags">
-                <span class="tag ${srcCls}">${esc(it.source || '其他')}</span>
-                <span class="tag">${esc(it.category || '其他')}</span>
-                <span class="tag">${esc(it.status || '使用')}</span>
+                <span class="tag ${srcCls}" data-tag-source="${esc(it.source || '其他')}">${esc(it.source || '其他')}</span>
+                <span class="tag" data-tag-cat="${esc(it.category || '其他')}">${esc(it.category || '其他')}</span>
+                <span class="tag" data-tag-status="${esc(it.status || '使用')}">${esc(it.status || '使用')}</span>
               </div>
+              ${histHtml}
             </div>
-          </article>
-        `;
+          </article>`;
       }).join('');
     }
 
-    /* ======================== 5. 交互与事件 ======================== */
+    /* ======================== 7. 交互事件 ======================== */
     function openItemModal(item = null) {
+      state.ocrDraft = { product: null, order: null };
+      state.commentTouched = !!(item && item.comment);
+      state.catTouched = !!(item && item.category);
+      $('prevProduct').style.display = 'none'; $('prevOrder').style.display = 'none'; $('ocrStatus').textContent = '';
       $('fCategory').innerHTML = state.cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
       $('itemModalTitle').textContent = item ? (isAdmin() ? '物品修改' : '物品详情') : '添加收藏';
-      $('fId').value = item?.id || '';
-      $('fName').value = item?.name || '';
-      $('fBrand').value = item?.brand || '';
-      $('fPrice').value = item?.price ?? '';
-      $('fCategory').value = item?.category || state.cats[0];
-      $('fSource').value = item?.source || '淘宝';
-      $('fPurchaseDate').value = item?.purchaseDate || '';
-      $('fStatus').value = item?.status || '使用';
-      $('fRating').value = item?.rating ?? 0;
-      $('fImgProduct').value = item?.imgProduct || '';
-      $('fComment').value = item?.comment || '';
+      $('fId').value = item?.id || ''; $('fName').value = item?.name || ''; $('fBrand').value = item?.brand || '';
+      $('fPrice').value = item?.price ?? ''; $('fCategory').value = item?.category || state.cats[0];
+      $('fSource').value = item?.source || '淘宝'; $('fPurchaseDate').value = item?.purchaseDate || '';
+      $('fStatus').value = item?.status || '使用'; $('fRating').value = item?.rating ?? 0;
+      $('fImgProduct').value = item?.imgProduct || ''; $('fComment').value = item?.comment || '';
       $('fMyNote').value = item?.myNote || '';
       $('btnDeleteItem').style.visibility = item ? 'visible' : 'hidden';
       $('itemModal').classList.add('open');
+      if (item && isAdmin() && item.name) {
+        navigator.clipboard?.writeText(Array.from(item.name).slice(0, 10).join('')).catch(() => {});
+      }
     }
 
-    $('catList').addEventListener('click', e => {
-      const li = e.target.closest('[data-cat]'); if (!li) return;
-      state.filterCat = li.dataset.cat; renderAll();
+    // 品牌建议
+    function renderBrandSug() {
+      const matches = brandMatches($('fBrand').value);
+      const box = $('brandSuggest');
+      if (!matches.length) { box.classList.remove('open'); return; }
+      box.innerHTML = matches.map(m => `<div class="brand-sug-item" data-val="${esc(m.name)}"><span>${esc(m.name)}</span><span class="brand-sug-count">${m.count} 件</span></div>`).join('');
+      box.classList.add('open');
+    }
+    $('fBrand').addEventListener('focus', renderBrandSug);
+    $('fBrand').addEventListener('input', renderBrandSug);
+    $('fBrand').addEventListener('blur', () => setTimeout(() => $('brandSuggest').classList.remove('open'), 150));
+    $('brandSuggest').addEventListener('click', e => {
+      const item = e.target.closest('.brand-sug-item'); if (!item) return;
+      $('fBrand').value = item.dataset.val; $('brandSuggest').classList.remove('open');
     });
-    $('ratingList').addEventListener('click', e => {
-      const li = e.target.closest('[data-rating]'); if (!li) return;
-      state.filterRating = Number(li.dataset.rating); renderAll();
+
+    function bindDropZone(zoneId, inputId, kind) {
+      const zone = $(zoneId), input = $(inputId);
+      zone.addEventListener('click', () => input.click());
+      input.addEventListener('change', () => { if (input.files[0]) handleShotUpload(input.files[0], kind); input.value = ''; });
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if (e.dataTransfer.files[0]) handleShotUpload(e.dataTransfer.files[0], kind); });
+      zone.addEventListener('paste', e => {
+        const item = Array.from(e.clipboardData.items || []).find(i => i.type.startsWith('image/'));
+        if (item) handleShotUpload(item.getAsFile(), kind);
+      });
+    }
+    bindDropZone('zoneProduct', 'fileProduct', 'product');
+    bindDropZone('zoneOrder', 'fileOrder', 'order');
+
+    $('catList').addEventListener('click', e => { const li = e.target.closest('[data-cat]'); if (li) { state.filterCat = li.dataset.cat; renderAll(); } });
+    $('ratingList').addEventListener('click', e => { const li = e.target.closest('[data-rating]'); if (li) { state.filterRating = Number(li.dataset.rating); renderAll(); } });
+    $('brandCloud').addEventListener('click', e => { const ch = e.target.closest('[data-brand]'); if (ch) { state.filterBrand = state.filterBrand === ch.dataset.brand ? '' : ch.dataset.brand; renderAll(); } });
+    $('btnToggleBrands').addEventListener('click', () => { state.brandsExpanded = !state.brandsExpanded; renderAll(); });
+    $('statsBar').addEventListener('click', e => {
+      const c = e.target.closest('[data-clear]'); if (!c) return;
+      const k = c.dataset.clear;
+      if (k === 'cat') state.filterCat = '';
+      if (k === 'brand') state.filterBrand = '';
+      if (k === 'source') state.filterSource = '';
+      if (k === 'status') state.filterStatus = '';
+      if (k === 'rating') state.filterRating = 0;
+      renderAll();
     });
     $('searchInput').addEventListener('input', e => { state.keyword = e.target.value; renderAll(); });
     $('grid').addEventListener('click', e => {
-      const card = e.target.closest('.card'); if (!card) return;
-      const item = state.items.find(i => i.id === card.dataset.id);
-      if (item) openItemModal(item);
+      const toggle = e.target.closest('[data-toggle-hist]');
+      if (toggle) { e.stopPropagation(); toggle.closest('.card').querySelector('.hist-list')?.classList.toggle('open'); return; }
+      const ts = e.target.closest('[data-tag-source]'); if (ts) { e.stopPropagation(); state.filterSource = state.filterSource === ts.dataset.tagSource ? '' : ts.dataset.tagSource; renderAll(); return; }
+      const tc = e.target.closest('[data-tag-cat]'); if (tc) { e.stopPropagation(); state.filterCat = state.filterCat === tc.dataset.tagCat ? '' : tc.dataset.tagCat; renderAll(); return; }
+      const tst = e.target.closest('[data-tag-status]'); if (tst) { e.stopPropagation(); state.filterStatus = state.filterStatus === tst.dataset.tagStatus ? '' : tst.dataset.tagStatus; renderAll(); return; }
+      const hr = e.target.closest('.hist-row');
+      if (hr) { e.stopPropagation(); const it = state.items.find(i => i.id === hr.dataset.id); if (it) openItemModal(it); return; }
+      const card = e.target.closest('.card');
+      if (card) { const it = state.items.find(i => i.id === card.dataset.id); if (it) openItemModal(it); }
     });
+
     $('btnAdd').addEventListener('click', () => openItemModal(null));
     $('btnCloseItem').addEventListener('click', () => $('itemModal').classList.remove('open'));
     $('btnCancelItem').addEventListener('click', () => $('itemModal').classList.remove('open'));
+    $('fCategory').addEventListener('change', () => { state.catTouched = true; });
+    $('fComment').addEventListener('input', () => { state.commentTouched = true; });
 
     $('itemForm').addEventListener('submit', async e => {
-      e.preventDefault();
-      if (!isAdmin()) return;
+      e.preventDefault(); if (!isAdmin()) return;
+      const rawBrand = $('fBrand').value.trim();
+      const brand = canonicalBrand(rawBrand);
+      if (brand && brand !== rawBrand) toast(`品牌已统一为：${brand}`);
       const id = $('fId').value || uid();
       const item = {
-        id,
-        name: $('fName').value.trim(),
-        brand: $('fBrand').value.trim(),
+        id, name: $('fName').value.trim(), brand,
         price: $('fPrice').value !== '' ? Number($('fPrice').value) : null,
-        category: $('fCategory').value,
-        source: $('fSource').value,
-        purchaseDate: $('fPurchaseDate').value,
-        status: $('fStatus').value,
-        rating: Number($('fRating').value) || 0,
-        imgProduct: $('fImgProduct').value.trim(),
-        comment: $('fComment').value.trim(),
-        myNote: $('fMyNote').value.trim(),
-        updatedAt: Date.now()
+        category: $('fCategory').value, source: $('fSource').value,
+        purchaseDate: $('fPurchaseDate').value, status: $('fStatus').value,
+        rating: Number($('fRating').value) || 0, imgProduct: $('fImgProduct').value.trim(),
+        comment: $('fComment').value.trim(), myNote: $('fMyNote').value.trim(), updatedAt: Date.now()
       };
       await dbPut(item);
       const idx = state.items.findIndex(i => i.id === id);
       if (idx >= 0) state.items[idx] = item; else state.items.unshift(item);
-      $('itemModal').classList.remove('open');
-      renderAll();
+      $('itemModal').classList.remove('open'); renderAll();
       toast('已保存到本地，记得点同步到 GitHub');
     });
 
@@ -562,16 +1000,41 @@
       await dbDel(id);
       const delMap = getDelMap(); delMap[id] = Date.now(); saveDelMap(delMap);
       state.items = state.items.filter(i => i.id !== id);
-      $('itemModal').classList.remove('open');
-      renderAll();
+      $('itemModal').classList.remove('open'); renderAll();
       toast('已删除（同步后从云端移除）');
     });
 
+    // 导入导出 JSON
+    $('btnExportJson').addEventListener('click', () => {
+      const data = { version: 1, updatedAt: new Date().toISOString(), cats: state.cats, entries: Object.fromEntries(state.items.map(i => [i.id, i])) };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `collection-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
+    });
+    $('btnImportJson').addEventListener('click', () => $('fileImportJson').click());
+    $('fileImportJson').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        const entries = parsed.entries || (Array.isArray(parsed) ? Object.fromEntries(parsed.map(i => [i.id, i])) : {});
+        let n = 0;
+        for (const it of Object.values(entries)) { if (it && it.id && !it.deleted) { await dbPut(it); n++; } }
+        state.items = (await dbAll()).filter(i => !getDelMap()[i.id]).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        renderAll(); toast(`✅ 已导入 ${n} 条记录`);
+      } catch (err) { toast('导入失败：' + err.message); }
+      e.target.value = '';
+    });
+
+    // 侧栏抽屉 & 回顶
+    $('btnMenu').addEventListener('click', () => { $('sidebar').classList.toggle('open'); $('drawerMask').classList.toggle('show'); });
+    $('drawerMask').addEventListener('click', () => { $('sidebar').classList.remove('open'); $('drawerMask').classList.remove('show'); });
+    window.addEventListener('scroll', () => $('btnTop').classList.toggle('show', window.scrollY > 400));
+    $('btnTop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+    // 鉴权与 AI 配置
     $('btnAuth').addEventListener('click', () => {
-      $('cfgRepo').value = getRepo();
-      $('cfgBranch').value = getBranch();
-      $('cfgToken').value = getToken();
-      $('authModal').classList.add('open');
+      $('cfgRepo').value = getRepo(); $('cfgBranch').value = getBranch(); $('cfgToken').value = getToken();
+      const ai = getAiCfg(); $('cfgAiBase').value = ai.base || ''; $('cfgAiModel').value = ai.model || ''; $('cfgAiKey').value = ai.key || '';
+      $('aiTestMsg').textContent = ''; $('authModal').classList.add('open');
     });
     $('btnCloseAuth').addEventListener('click', () => $('authModal').classList.remove('open'));
     $('authForm').addEventListener('submit', e => {
@@ -579,20 +1042,24 @@
       localStorage.setItem('ck_repo', $('cfgRepo').value.trim());
       localStorage.setItem('ck_branch', $('cfgBranch').value.trim() || 'main');
       localStorage.setItem('ck_token', $('cfgToken').value.trim());
-      applyAuthUI();
-      $('authModal').classList.remove('open');
-      toast('配置已保存，正在拉取数据...');
-      pullItems();
+      saveAiCfg({ base: $('cfgAiBase').value.trim(), model: $('cfgAiModel').value.trim(), key: $('cfgAiKey').value.trim() });
+      applyAuthUI(); $('authModal').classList.remove('open'); toast('配置已保存'); pullItems();
     });
-    $('btnLogout').addEventListener('click', () => {
-      localStorage.removeItem('ck_token');
-      applyAuthUI();
-      $('authModal').classList.remove('open');
-      toast('已退出管理员');
+    $('btnTestAi').addEventListener('click', async () => {
+      saveAiCfg({ base: $('cfgAiBase').value.trim(), model: $('cfgAiModel').value.trim(), key: $('cfgAiKey').value.trim() });
+      $('aiTestMsg').textContent = '⏳ 正在测试多模态连通...';
+      try {
+        const c = document.createElement('canvas'); c.width = 240; c.height = 80;
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 240, 80);
+        ctx.fillStyle = '#000'; ctx.font = 'bold 36px sans-serif'; ctx.fillText('OK 2026', 40, 52);
+        const reply = await callAiChat([{ role: 'user', content: [{ type: 'text', text: '图上写了什么？' }, { type: 'image_url', image_url: { url: c.toDataURL('image/png') } }] }]);
+        $('aiTestMsg').textContent = '✅ 连通成功！回复：' + reply.slice(0, 40);
+      } catch (e) { $('aiTestMsg').textContent = '❌ 测试失败：' + e.message; }
     });
+    $('btnLogout').addEventListener('click', () => { localStorage.removeItem('ck_token'); applyAuthUI(); $('authModal').classList.remove('open'); toast('已退出管理员'); });
     $('btnSync').addEventListener('click', syncItems);
 
-    /* ======================== 6. 初始化 ======================== */
+    /* ======================== 8. 初始化 & 注册 SW ======================== */
     (async function init() {
       applyAuthUI();
       const localItems = await dbAll();
@@ -600,6 +1067,9 @@
       state.items = localItems.filter(i => !delMap[i.id]).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       renderAll();
       setTimeout(pullItems, 600);
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+      }
     })();
   </script>
 </body>
